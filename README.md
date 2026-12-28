@@ -192,18 +192,36 @@ battery is barely used at all — which matters on a fifteen-year-old cell, wher
 daily deep discharge cycles do more harm than the trickle charging the plug was
 meant to avoid.
 
-Example schedule (adjust to when you actually look at the panel):
+The windows do **not** live in the crontab: they sit at the top of `meteo.py`,
+in the `FASCE` constant, expressed in local time.
 
-```
-*/10 5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
-*    5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/ora.py   >/dev/null 2>&1
-55 4,16 * * * lipc-set-prop com.lab126.cmd wirelessEnable 1
-1  9    * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
-25 23   * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
+```python
+FASCE = [(5, 9), (17, 24)]
 ```
 
-Wi-Fi comes up five minutes before each window so the connection has time to
-settle before the first fetch.
+On every run the script works out what time it actually is. Outside the
+windows it switches Wi-Fi off and exits without touching the screen, leaving
+the last good panel up. Inside, it switches Wi-Fi on and fetches, retrying a
+few times while the radio associates.
+
+The crontab therefore contains no hours at all:
+
+```
+*/2  * * * * /usr/bin/python /mnt/us/meteo/ora.py   >/dev/null 2>&1
+*/10 * * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
+```
+
+> **Why the windows do not belong in the crontab.** The Kindle's system clock
+> runs in UTC and cron follows it. A line reading `5-8` does not mean 5 to 9
+> in the morning: in Italy it means 6 to 9:59 in winter and 7 to 10:59 in
+> summer. This project fell into exactly that for a month — the panel froze at
+> 9:59 and Wi-Fi stayed on for an hour after the plug had cut power. Leaving
+> the decision to Python, which already knows the offset from `fuso.txt`,
+> removes the problem and survives daylight saving changes untouched.
+
+The clock, by contrast, is refreshed around the clock: it needs no network,
+only the system time and the saved offset, and costs one e-ink refresh every
+two minutes. The panel never shows a stale time.
 
 Paths in cron must be **absolute**: cron does not load the shell profile, so
 neither `fbink` nor `python` is found by name. That is why `meteo.py` has a

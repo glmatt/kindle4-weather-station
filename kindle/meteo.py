@@ -53,6 +53,20 @@ FILE_FUSO = "/mnt/us/meteo/fuso.txt"
 # Per leggerlo:  cat /mnt/us/meteo/batteria.log
 FILE_LOG = "/mnt/us/meteo/batteria.log"
 
+# Fasce in cui aggiornare il meteo, espresse in ORA LOCALE.
+# Lo script decide da se' se e' il momento di lavorare, e accende o
+# spegne la Wi-Fi di conseguenza: cosi' il crontab non ha piu' orari
+# dentro e non va piu' ritoccato ai cambi di ora legale.
+# L'orologio invece viene aggiornato sempre, da ora.py: non usa la rete.
+# Ogni voce e' (ora di inizio, ora di fine esclusa).
+FASCE = [(5, 9), (17, 24)]
+
+# Quante volte riprovare il download, e quanto aspettare tra un
+# tentativo e l'altro: al primo giro della fascia la Wi-Fi e' appena
+# stata accesa e ci mette una ventina di secondi ad associarsi.
+TENTATIVI = 3
+ATTESA    = 10
+
 # Ogni banda: (dimensione del carattere, altezza in PIXEL dall'alto).
 # Lo schermo e' alto 800 pixel. Per spostare una banda cambia il
 # secondo numero: piu' grande = piu' in basso.
@@ -311,6 +325,24 @@ def tieni_sveglio():
         stdout=open("/dev/null", "w"), stderr=subprocess.STDOUT)
 
 
+def in_fascia(ora):
+    """Vero se l'ora locale indicata cade in una delle fasce."""
+    for inizio, fine in FASCE:
+        if inizio <= ora < fine:
+            return True
+    return False
+
+
+def wifi(acceso):
+    """Accende o spegne la Wi-Fi, ma solo se non e' gia' come serve."""
+    voluto = 1 if acceso else 0
+    if prop("com.lab126.cmd", "wirelessEnable") == voluto:
+        return
+    subprocess.call(
+        ["lipc-set-prop", "com.lab126.cmd", "wirelessEnable", str(voluto)],
+        stdout=open("/dev/null", "w"), stderr=subprocess.STDOUT)
+
+
 def prop(servizio, nome):
     """Legge una proprieta' lipc; None se non disponibile."""
     try:
@@ -357,13 +389,28 @@ def main():
     # Lo storico della batteria si scrive comunque, anche se poi
     # la rete non risponde: serve a capire come si comporta la presa.
     liv, carica = batteria()
-    registra(liv, carica, ora_locale_iso())
+    adesso = ora_locale_iso()
+    registra(liv, carica, adesso)
+
+    # Fuori fascia non c'e' niente da scaricare: si spegne la radio e
+    # si lascia sullo schermo l'ultimo pannello buono. L'orologio
+    # continua ad andare lo stesso, ci pensa ora.py.
+    if not in_fascia(int(adesso[11:13])):
+        wifi(0)
+        return
+    wifi(1)
 
     # Se la rete non risponde, non si tocca lo schermo: resta
     # l'ultimo pannello buono invece di una pagina bianca.
-    try:
-        d = scarica()
-    except Exception:
+    d = None
+    for tentativo in range(TENTATIVI):
+        try:
+            d = scarica()
+            break
+        except Exception:
+            if tentativo < TENTATIVI - 1:
+                time.sleep(ATTESA)
+    if d is None:
         return
 
     # salva lo scostamento dal fuso per l'orologio al minuto

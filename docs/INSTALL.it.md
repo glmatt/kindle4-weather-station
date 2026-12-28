@@ -231,11 +231,8 @@ mntroot rw
 cp /etc/crontab/root /mnt/us/meteo/crontab.bak
 grep -v "/mnt/us/meteo/" /etc/crontab/root | grep -v wirelessEnable > /tmp/ct
 cat >> /tmp/ct <<'EOF'
-*/10 5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
-* 5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/ora.py >/dev/null 2>&1
-55 4,16 * * * lipc-set-prop com.lab126.cmd wirelessEnable 1
-1 9 * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
-25 23 * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
+*/2 * * * * /usr/bin/python /mnt/us/meteo/ora.py >/dev/null 2>&1
+*/10 * * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
 EOF
 cp /tmp/ct /etc/crontab/root
 mntroot ro
@@ -246,10 +243,26 @@ cat /etc/crontab/root
 Il blocco fa un backup del crontab esistente, toglie eventuali righe nostre
 precedenti e scrive le nuove. Si può rilanciare senza duplicare nulla.
 
-**Adatta gli orari** alla pianificazione della tua presa smart: le fasce qui
-sopra presuppongono corrente dalle 5:00 alle 9:00 e dalle 17:00 alle 23:30.
+Nel crontab **non ci sono orari**, ed è voluto: cron segue l'orologio di
+sistema, che sul Kindle è in UTC, quindi una fascia scritta qui sarebbe
+sfasata di un'ora d'inverno e di due d'estate. Le fasce si impostano invece
+in cima a `meteo.py`, in ora locale:
+
+```python
+FASCE = [(5, 9), (17, 24)]
+```
+
+**Adattale** alla pianificazione della tua presa smart: quelle qui sopra
+presuppongono corrente dalle 5:00 alle 9:00 e dalle 17:00 alle 23:30. Fuori
+fascia lo script spegne la Wi-Fi ed esce lasciando sullo schermo l'ultimo
+pannello; l'orologio continua ad andare perché `ora.py` non ha bisogno della
+rete.
 
 I percorsi devono essere assoluti: cron non carica il profilo della shell.
+
+> **Se stai aggiornando da una versione precedente**, rilancia il blocco qui
+> sopra così com'è: toglie da solo le vecchie righe, comprese quelle con gli
+> orari e quelle della Wi-Fi, che adesso sarebbero in conflitto con lo script.
 
 ---
 

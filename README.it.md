@@ -199,19 +199,37 @@ quindi la batteria non viene quasi mai usata — cosa che conta su una cella di
 quindici anni, dove i cicli di scarica profonda quotidiani fanno più danno
 della carica mantenuta che la presa doveva evitare.
 
-Esempio di pianificazione, da adattare alle ore in cui si guarda davvero il
-pannello:
+Le fasce **non stanno nel crontab**: stanno in cima a `meteo.py`, nella
+costante `FASCE`, espresse in ora locale.
 
-```
-*/10 5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
-*    5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/ora.py   >/dev/null 2>&1
-55 4,16 * * * lipc-set-prop com.lab126.cmd wirelessEnable 1
-1  9    * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
-25 23   * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
+```python
+FASCE = [(5, 9), (17, 24)]
 ```
 
-La Wi-Fi si accende cinque minuti prima di ogni finestra, perché la connessione
-faccia in tempo a stabilirsi prima del primo scaricamento.
+A ogni esecuzione lo script calcola che ore sono davvero, e se è fuori fascia
+spegne la Wi-Fi ed esce senza toccare lo schermo: resta l'ultimo pannello
+buono. Se è dentro, accende la Wi-Fi e scarica, riprovando qualche volta
+mentre la radio si associa.
+
+Il crontab non contiene quindi nessun orario:
+
+```
+*/2  * * * * /usr/bin/python /mnt/us/meteo/ora.py   >/dev/null 2>&1
+*/10 * * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
+```
+
+> **Perché le fasce non vanno nel crontab.** L'orologio di sistema del Kindle
+> è in UTC e cron ragiona su quello. Una riga scritta `5-8` non vale dalle 5
+> alle 9 del mattino: in Italia vale dalle 6 alle 9:59 d'inverno e dalle 7
+> alle 10:59 d'estate. Questo progetto ci è cascato per un mese, con il
+> pannello che si fermava alle 9:59 e la Wi-Fi che restava accesa un'ora dopo
+> che la presa aveva staccato la corrente. Lasciare la decisione a Python, che
+> il fuso lo conosce già da `fuso.txt`, elimina il problema e non richiede di
+> rimettere mano agli orari ai cambi di ora legale.
+
+L'orologio invece viene aggiornato a ogni ora del giorno: non usa la rete,
+legge soltanto l'orologio di sistema e il fuso salvato, e costa un refresh
+e-ink ogni due minuti. Così il pannello non mostra mai un'ora falsa.
 
 I percorsi nel cron devono essere **assoluti**: cron non carica il profilo
 della shell, quindi né `fbink` né `python` vengono trovati per nome. Per questo

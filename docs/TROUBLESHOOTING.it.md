@@ -45,6 +45,18 @@ sono costati un'ora a testa.
 
 ---
 
+## Orari, cron e fasce
+
+| Sintomo | Causa e rimedio |
+|---|---|
+| Il pannello si ferma un'ora dopo la fine della fascia | **La trappola più insidiosa del progetto.** L'orologio di sistema è in UTC e cron segue quello: `5-8` nel crontab vale dalle 6 alle 9:59 in Italia d'inverno. Le fasce vanno messe in `FASCE`, in cima a `meteo.py`, non nel crontab |
+| La Wi-Fi resta accesa dopo che la presa ha staccato | Stessa causa: anche le righe `wirelessEnable` nel crontab sono in UTC. Dalla versione attuale la radio la gestisce `meteo.py`, e nel crontab non ci sono più orari |
+| Dopo il cambio di ora legale tutto slitta di un'altra ora | Sempre la stessa causa, con lo scarto che passa da una a due ore. Con le fasce dentro Python il problema non si pone: lo scostamento arriva dall'API e viene riscritto in `fuso.txt` a ogni aggiornamento |
+| L'orologio è fermo ma la data è quella di oggi | Il dispositivo è vivo: sta solo girando fuori fascia. `ora.py` deve stare nel crontab **senza** restrizioni orarie, perché non usa la rete |
+| L'ora è sbagliata di un'ora esatta e non si corregge | `fuso.txt` non è mai stato scritto, quindi `ora.py` usa il ripiego di un'ora. Lancia `meteo.py` a mano una volta, con la Wi-Fi accesa |
+
+---
+
 ## FBInk e disegno
 
 | Sintomo | Causa e rimedio |

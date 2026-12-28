@@ -225,11 +225,8 @@ mntroot rw
 cp /etc/crontab/root /mnt/us/meteo/crontab.bak
 grep -v "/mnt/us/meteo/" /etc/crontab/root | grep -v wirelessEnable > /tmp/ct
 cat >> /tmp/ct <<'EOF'
-*/10 5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
-* 5-8,17-23 * * * /usr/bin/python /mnt/us/meteo/ora.py >/dev/null 2>&1
-55 4,16 * * * lipc-set-prop com.lab126.cmd wirelessEnable 1
-1 9 * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
-25 23 * * * lipc-set-prop com.lab126.cmd wirelessEnable 0
+*/2 * * * * /usr/bin/python /mnt/us/meteo/ora.py >/dev/null 2>&1
+*/10 * * * * /usr/bin/python /mnt/us/meteo/meteo.py >/dev/null 2>&1
 EOF
 cp /tmp/ct /etc/crontab/root
 mntroot ro
@@ -240,10 +237,25 @@ cat /etc/crontab/root
 This backs up the existing crontab, strips any previous lines of ours and
 writes the new ones. It can be re-run without duplicating anything.
 
-**Adjust the hours** to match your own smart plug schedule — the ranges above
-assume power from 05:00 to 09:00 and 17:00 to 23:30.
+There are **no hours in the crontab**, and that is deliberate: cron follows
+the system clock, which on the Kindle runs in UTC, so a window written here
+would be an hour out in winter and two in summer. The windows go at the top
+of `meteo.py` instead, in local time:
+
+```python
+FASCE = [(5, 9), (17, 24)]
+```
+
+**Adjust them** to match your own smart plug schedule — the ones above assume
+power from 05:00 to 09:00 and 17:00 to 23:30. Outside the windows the script
+switches Wi-Fi off and exits, leaving the last panel on screen; the clock
+keeps running, because `ora.py` needs no network.
 
 Paths must be absolute: cron does not load the shell profile.
+
+> **If you are upgrading from an earlier version**, re-run the block above as
+> it stands: it strips the old lines by itself, including the ones carrying
+> hours and the Wi-Fi ones, which would now fight with the script.
 
 ---
 

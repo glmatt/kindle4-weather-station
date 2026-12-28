@@ -45,6 +45,18 @@ each to work out.
 
 ---
 
+## Clocks, cron and windows
+
+| Symptom | Cause and fix |
+|---|---|
+| The panel stops an hour after the window ends | **The nastiest trap in this project.** The system clock runs in UTC and cron follows it: `5-8` in the crontab means 6 to 9:59 in Italy in winter. Windows belong in `FASCE` at the top of `meteo.py`, not in the crontab |
+| Wi-Fi stays on after the plug has cut power | Same cause — the `wirelessEnable` crontab lines are in UTC too. As of the current version the radio is handled by `meteo.py`, and the crontab holds no hours at all |
+| Everything shifts by another hour after a daylight saving change | Same cause again, with the gap going from one hour to two. With the windows inside Python it cannot happen: the offset comes from the API and is rewritten to `fuso.txt` on every update |
+| The clock is frozen but the date is today's | The device is alive — it is simply running outside a window. `ora.py` must sit in the crontab with **no** hour restriction, since it needs no network |
+| The time is wrong by exactly one hour and never corrects itself | `fuso.txt` was never written, so `ora.py` falls back to one hour. Run `meteo.py` by hand once, with Wi-Fi on |
+
+---
+
 ## FBInk and drawing
 
 | Symptom | Cause and fix |

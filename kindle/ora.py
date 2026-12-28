@@ -18,9 +18,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #
-# Aggiorna solo l'orologio della centralina, una volta al minuto.
+# Aggiorna solo l'orologio della centralina.
 # Riusa le impostazioni e le funzioni di meteo.py, quindi se sposti
 # o ridimensioni la banda dell'ora li' dentro, cambia anche qui.
+#
+# Gira a ogni ora del giorno: non tocca la rete, legge soltanto
+# l'orologio di sistema e il fuso salvato da meteo.py.
 #
 # Uso:  python /mnt/us/meteo/ora.py
 
@@ -32,14 +35,6 @@ import meteo
 
 
 def main():
-    adesso = time.localtime()
-
-    # Nel minuto in cui gira meteo.py non facciamo nulla: ci pensa
-    # lui a ridisegnare anche l'orologio, e cosi' evitiamo che i due
-    # script si pestino i piedi.
-    if adesso.tm_min % 10 == 0:
-        return
-
     # Il Kindle vive in UTC: l'ora locale si ricava dallo scostamento
     # che meteo.py ha salvato l'ultima volta che ha interrogato l'API.
     try:
@@ -48,6 +43,14 @@ def main():
         scost = 3600      # ripiego: ora solare italiana
 
     locale = time.gmtime(time.time() + scost)
+
+    # Nel minuto in cui gira meteo.py non facciamo nulla: ci pensa
+    # lui a ridisegnare anche l'orologio, e cosi' evitiamo che i due
+    # script si pestino i piedi. Vale pero' solo dentro le fasce:
+    # fuori, meteo.py esce subito senza toccare lo schermo, quindi
+    # l'orologio tocca a noi anche in quel minuto.
+    if locale.tm_min % 10 == 0 and meteo.in_fascia(locale.tm_hour):
+        return
 
     meteo.fb(meteo.ORA_SIZE, meteo.ORA_Y, time.strftime("%H:%M", locale))
 
